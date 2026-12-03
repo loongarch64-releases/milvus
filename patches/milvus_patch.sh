@@ -109,5 +109,47 @@ EOF
 
 fi
 
+# --- Arrow loong64 bmi 兜底修复 ---
+if [ "$ver_num" -ge 3000000 ]; then
+    echo "checking arrow bmi for loong64..."
+
+    # 1. 动态取 Arrow 版本和 module 路径（兼容 milvus-io fork 和 apache 上游）
+    arrow_ref=$(awk '/github.com\/(milvus-io|apache)\/arrow-go?\/v[0-9]+ / {print $1" "$2; exit}' "$src/go.mod")
+    arrow_mod=$(echo "$arrow_ref" | awk '{print $1}')
+    arrow_ver=$(echo "$arrow_ref" | awk '{print $2}')
+
+    if [ -z "$arrow_mod" ] || [ -z "$arrow_ver" ]; then
+        echo "warn: arrow module not found in go.mod, skip bmi patch" >&2
+    else
+        gomodcache="$( cd "$src" && go env GOMODCACHE )"
+        if [ -z "$gomodcache" ] || [ ! -d "$gomodcache" ]; then
+            echo "GOMODCACHE not found: '$gomodcache'" >&2
+            exit 1
+        fi
+
+        # 2. 兼容两种路径：milvus-io/arrow/go/v17@v17.0.2 和 apache/arrow-go/v18@v18.x.x
+        bmi_dir="$gomodcache/${arrow_mod}@${arrow_ver}/parquet/internal/bmi"
+
+        if [ ! -d "$bmi_dir" ]; then
+            echo "Arrow bmi dir not found: $bmi_dir" >&2
+            exit 1
+        fi
+
+        # 3. 如果上游已经自带 loong64 文件，直接跳过
+        if [ -f "$bmi_dir/bitmap_bmi2_loong64.go" ]; then
+            echo "arrow bmi already has loong64 fallback, skip"
+        else
+            if [ ! -f "$bmi_dir/bitmap_bmi2_ppc64le.go" ]; then
+                echo "Arrow ppc64le fallback source missing: $bmi_dir" >&2
+                exit 1
+            fi
+            chmod u+w "$bmi_dir"
+            cp "$bmi_dir/bitmap_bmi2_ppc64le.go" "$bmi_dir/bitmap_bmi2_loong64.go"
+            chmod u+w "$bmi_dir/bitmap_bmi2_loong64.go"
+            echo "arrow bmi loong64 fallback injected"
+        fi
+    fi
+fi
+
 echo "milvus patched"
 

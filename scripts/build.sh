@@ -1,5 +1,7 @@
 #!/bin/bash
 set -euo pipefail
+: "${HOST_UID:=$(id -u)}"
+: "${HOST_GID:=$(id -g)}"
 
 UPSTREAM_OWNER=milvus-io
 UPSTREAM_REPO=milvus
@@ -30,6 +32,7 @@ prepare()
     local MAJOR_VER="$(echo ${VERSION} | cut -d. -f1)"
     local CONAN
 
+    rm -rf "${SRCS}/${VERSION}"
     git clone -b "v${VERSION}" --depth 1 "https://github.com/${UPSTREAM_OWNER}/${UPSTREAM_REPO}.git" "${SRCS}/${VERSION}"
 
     # patch

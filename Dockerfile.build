@@ -19,6 +19,18 @@ RUN curl --proto '=https' --tlsv1.2 -sSf \
     sh /tmp/rustup-init.sh -y --default-toolchain nightly && \
     rm /tmp/rustup-init.sh
 
+# Cargo: crates.io 走 rsproxy，Git 依赖（vortex 等）走系统 git
+RUN mkdir -p /root/.cargo && cat > /root/.cargo/config.toml <<'EOF'
+[source.crates-io]
+replace-with = "rsproxy-sparse"
+
+[source.rsproxy-sparse]
+registry = "sparse+https://rsproxy.cn/index/"
+
+[net]
+git-fetch-with-cli = true
+EOF
+
 ENV PATH=/root/.cargo/bin:$PATH
 
 CMD ["/bin/bash"]
